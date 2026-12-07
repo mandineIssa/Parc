@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Agency;
 use App\Models\Equipment;
+use App\Models\EquipmentDetail;
 use App\Models\Parc;
 use App\Models\Supplier;
 use App\Models\User;
@@ -44,6 +45,7 @@ class ParcMassExcelImport
         $ignored = [];
         $failed = 0;
         $seenSerials = [];
+        $pending = [];
 
         for ($row = 2; $row <= $highestRow; $row++) {
             $values = $this->rowValues($sheet, $row, $columnMap);
@@ -65,32 +67,31 @@ class ParcMassExcelImport
                 continue;
             }
             $seenSerials[$serialKey] = $row;
+            $pending[] = ['serial' => $serial, 'values' => $values, 'row' => $row];
+        }
 
-            try {
-                $equipment = Equipment::where('numero_serie', $serial)->first();
+        if ($pending !== []) {
+            DB::transaction(function () use ($pending, &$created, &$updated, &$ignored, &$failed) {
+                $this->wipeExistingRows(array_column($pending, 'serial'));
 
-                if ($equipment && $equipment->type !== 'Informatique') {
-                    $failed++;
-                    $ignored[] = $this->ignoredRow(
-                        $values,
-                        $row,
-                        'Équipement existant de type « '.$equipment->type.' » : import en masse réservé aux types informatiques.'
-                    );
-                    continue;
+                foreach ($pending as $item) {
+                    try {
+                        $equipment = Equipment::withoutGlobalScopes()
+                            ->where('numero_serie', $item['serial'])
+                            ->first();
+                        $wasNew = $equipment === null;
+                        $this->upsertEquipment($equipment, $item['serial'], $item['values']);
+                        if ($wasNew) {
+                            $created++;
+                        } else {
+                            $updated++;
+                        }
+                    } catch (\Throwable $e) {
+                        $failed++;
+                        $ignored[] = $this->ignoredRow($item['values'], $item['row'], 'Erreur : '.$e->getMessage());
+                    }
                 }
-
-                $wasNew = $equipment === null;
-                $this->upsertInformatique($equipment, $serial, $values);
-
-                if ($wasNew) {
-                    $created++;
-                } else {
-                    $updated++;
-                }
-            } catch (\Throwable $e) {
-                $failed++;
-                $ignored[] = $this->ignoredRow($values, $row, 'Erreur : '.$e->getMessage());
-            }
+            });
         }
 
         return [
@@ -159,7 +160,7 @@ class ParcMassExcelImport
     /**
      * @param  array<string, string>  $values
      */
-    private function upsertInformatique(?Equipment $equipment, string $serial, array $values): void
+    private function upsertEquipment(?Equipment $equipment, string $serial, array $values): void
     {
         $isNew = $equipment === null;
         if ($isNew) {
@@ -174,16 +175,29 @@ class ParcMassExcelImport
         $dateMiseService = $this->parseDate($values['date_mise_service'] ?? '');
         $dateAmortissement = $this->parseDate($values['date_amortissement'] ?? '');
         $prixRaw = trim((string) ($values['prix'] ?? ''));
+        [$nomUtilisateur, $prenomUtilisateur] = $this->splitNomPrenom($values);
+        $localisation = $this->nullableTrim($values['localisation'] ?? '')
+            ?? $this->nullableTrim($agency?->nom ?? ($values['agence'] ?? ''));
+        $poste = $this->nullableTrim($values['poste'] ?? '');
+        $departement = $this->nullableTrim($values['departement'] ?? '');
+        $email = $this->nullableTrim($values['email'] ?? '');
 
-        $equipment->type = 'Informatique';
-        $equipment->statut = 'parc';
+        $equipment->type = $this->mapType($values['type'] ?? '', $isNew ? 'Informatique' : ($equipment->type ?: 'Informatique'));
+        $equipment->statut = $this->mapStatut($values['statut'] ?? '', $isNew ? 'parc' : ($equipment->statut ?: 'parc'));
         $equipment->nom = trim((string) ($values['nom'] ?? ''));
         $equipment->marque = trim((string) ($values['marque'] ?? ''));
         $equipment->modele = trim((string) ($values['modele'] ?? ''));
-        $equipment->departement = trim((string) ($values['departement'] ?? ''));
-        $equipment->poste_staff = trim((string) ($values['poste'] ?? ''));
+        $equipment->numero_codification = $this->nullableTrim($values['numero_codification'] ?? '');
+        $equipment->garantie = $this->nullableTrim($values['garantie'] ?? '');
+        $equipment->reference_facture = $this->nullableTrim($values['reference_facture'] ?? '');
+        $equipment->reference_installation = $this->nullableTrim($values['reference_installation'] ?? '');
+        $equipment->lieu_stockage = $this->nullableTrim($values['lieu_stockage'] ?? '');
+        $equipment->adresse_mac = $this->nullableTrim($values['adresse_mac'] ?? '');
+        $equipment->adresse_ip = $this->nullableTrim($values['adresse_ip'] ?? '');
+        $equipment->departement = $departement ?? '';
+        $equipment->poste_staff = $poste ?? '';
         $equipment->agency_id = $agency?->id;
-        $equipment->localisation = $agency?->nom ?? trim((string) ($values['agence'] ?? ''));
+        $equipment->localisation = $localisation ?? '';
         $equipment->fournisseur_id = $supplier?->id;
         $equipment->etat = $etat;
         $equipment->prix = $prixRaw === '' ? 0 : (float) str_replace([' ', ','], ['', '.'], $prixRaw);
@@ -191,32 +205,62 @@ class ParcMassExcelImport
         $equipment->date_amortissement = $dateAmortissement;
         $equipment->date_livraison = $dateAchat ?? ($isNew ? ($dateMiseService ?? now()) : ($equipment->date_livraison ?? now()));
 
-        $poste = $this->nullableTrim($values['poste'] ?? '');
-        $departement = $this->nullableTrim($values['departement'] ?? '');
-        $localisation = $this->nullableTrim($agency?->nom ?? ($values['agence'] ?? ''));
+        $categorie = $this->nullableTrim($values['categorie'] ?? '');
+        $sousCategorie = $this->nullableTrim($values['sous_categorie'] ?? '');
+        $contrat = $this->mapOuiNon($values['contrat_maintenance'] ?? '');
 
-        DB::transaction(function () use ($equipment, $serial, $values, $poste, $departement, $localisation, $dateMiseService) {
-            $equipment->save();
+        $equipment->save();
 
-            $parc = Parc::where('numero_serie', $serial)->first() ?? new Parc(['numero_serie' => $serial]);
-            $parc->numero_serie = $serial;
-            $parc->utilisateur_nom = trim((string) ($values['utilisateur_nom'] ?? ''));
-            $parc->utilisateur_prenom = trim((string) ($values['utilisateur_prenom'] ?? ''));
-            $parc->departement = $departement ?? '';
-            $parc->poste_affecte = $poste ?? '';
-            $parc->position = $poste;
-            $parc->localisation = $localisation;
-            $parc->date_affectation = $dateMiseService ?? $parc->date_affectation ?? now();
-            $parc->statut_usage = $parc->statut_usage ?: 'actif';
-            $parc->utilisateur_id = $this->matchUser(
-                $parc->utilisateur_nom,
-                $parc->utilisateur_prenom
-            );
-            if (empty($parc->affecte_par) && Auth::id()) {
-                $parc->affecte_par = Auth::id();
-            }
-            $parc->save();
-        });
+        $detail = new EquipmentDetail();
+        $detail->equipment_id = $equipment->id;
+        $detail->categorie = $categorie;
+        $detail->sous_categorie = $sousCategorie;
+        $detail->contrat_maintenance = $contrat ?? false;
+        $detail->save();
+
+        $parc = new Parc(['numero_serie' => $serial]);
+        $parc->numero_serie = $serial;
+        $parc->utilisateur_nom = $nomUtilisateur;
+        $parc->utilisateur_prenom = $prenomUtilisateur;
+        $parc->departement = $departement ?? '';
+        $parc->poste_affecte = $poste ?? '';
+        $parc->position = $poste;
+        $parc->localisation = $localisation;
+        $parc->email = $email;
+        $parc->date_affectation = $dateMiseService ?? now();
+        $parc->statut_usage = 'actif';
+        $parc->utilisateur_id = $this->matchUser(
+            $parc->utilisateur_nom,
+            $parc->utilisateur_prenom,
+            $email
+        );
+        if (Auth::id()) {
+            $parc->affecte_par = Auth::id();
+        }
+        $parc->save();
+    }
+
+    /**
+     * Écrase les affectations parc et les détails déjà présents pour les n° de série du fichier.
+     *
+     * @param  list<string>  $serials
+     */
+    private function wipeExistingRows(array $serials): void
+    {
+        $serials = array_values(array_unique(array_filter($serials)));
+        if ($serials === []) {
+            return;
+        }
+
+        $equipmentIds = Equipment::withoutGlobalScopes()
+            ->whereIn('numero_serie', $serials)
+            ->pluck('id');
+
+        Parc::query()->whereIn('numero_serie', $serials)->delete();
+
+        if ($equipmentIds->isNotEmpty()) {
+            EquipmentDetail::query()->whereIn('equipment_id', $equipmentIds)->delete();
+        }
     }
 
     private function findAgency(string $name): ?Agency
@@ -250,8 +294,41 @@ class ParcMassExcelImport
         return $text === '' ? null : $text;
     }
 
-    private function matchUser(string $nom, string $prenom): ?int
+    /**
+     * @param  array<string, string>  $values
+     * @return array{0: string, 1: string}
+     */
+    private function splitNomPrenom(array $values): array
     {
+        $nom = trim((string) ($values['utilisateur_nom'] ?? ''));
+        $prenom = trim((string) ($values['utilisateur_prenom'] ?? ''));
+        if ($nom !== '' || $prenom !== '') {
+            return [$nom, $prenom];
+        }
+
+        $combined = trim((string) ($values['utilisateur_complet'] ?? ''));
+        if ($combined === '') {
+            return ['', ''];
+        }
+
+        $parts = preg_split('/\s+/u', $combined, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        if (count($parts) === 1) {
+            return [$parts[0], ''];
+        }
+
+        return [$parts[0], implode(' ', array_slice($parts, 1))];
+    }
+
+    private function matchUser(string $nom, string $prenom, ?string $email = null): ?int
+    {
+        $email = trim((string) $email);
+        if ($email !== '') {
+            $byEmail = User::query()->whereRaw('LOWER(email) = ?', [mb_strtolower($email)])->value('id');
+            if ($byEmail) {
+                return (int) $byEmail;
+            }
+        }
+
         $nom = trim($nom);
         $prenom = trim($prenom);
         if ($nom === '' && $prenom === '') {
@@ -274,12 +351,52 @@ class ParcMassExcelImport
         $normalized = ParcMassExcelSchema::normalize($raw);
 
         return match ($normalized) {
-            'bon', 'neuf', 'bon etat' => 'bon',
+            'bon', 'bon etat' => 'bon',
+            'neuf' => 'neuf',
             'moyen' => 'moyen',
             'mauvais' => 'mauvais',
             '' => $fallback,
             default => $fallback,
         };
+    }
+
+    private function mapType(string $raw, string $fallback): string
+    {
+        $normalized = ParcMassExcelSchema::normalize($raw);
+
+        return match (true) {
+            $normalized === '' => $fallback,
+            str_contains($normalized, 'reseau') => 'Réseau',
+            str_contains($normalized, 'electron') => 'Électronique',
+            str_contains($normalized, 'logiciel') => 'Logiciel',
+            str_contains($normalized, 'informat') => 'Informatique',
+            default => $fallback,
+        };
+    }
+
+    private function mapStatut(string $raw, string $fallback): string
+    {
+        $normalized = str_replace(' ', '_', ParcMassExcelSchema::normalize($raw));
+
+        return match ($normalized) {
+            'stock' => 'stock',
+            'parc' => 'parc',
+            'maintenance' => 'maintenance',
+            'hors_service', 'hors service' => 'hors_service',
+            'perdu' => 'perdu',
+            '' => $fallback,
+            default => $fallback,
+        };
+    }
+
+    private function mapOuiNon(string $raw): ?bool
+    {
+        $normalized = ParcMassExcelSchema::normalize($raw);
+        if ($normalized === '') {
+            return null;
+        }
+
+        return in_array($normalized, ['1', 'oui', 'yes', 'true', 'o'], true);
     }
 
     private function parseDate(mixed $value): ?Carbon

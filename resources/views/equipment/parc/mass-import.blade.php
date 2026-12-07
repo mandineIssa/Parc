@@ -69,11 +69,10 @@
     <div class="bg-blue-50 border border-blue-100 rounded-xl p-6 text-sm text-gray-800 space-y-2">
         <p class="font-semibold text-blue-900">Même format que « Export en masse »</p>
         <ul class="list-disc pl-5 space-y-1">
-            <li>Feuille <strong>Parc</strong> avec les colonnes : NOM, PRENOM, AGENCE, Departeme, POSTE, Dotation, NOM DE L'EQUIPEMENT, serial number, Marque/Modele, Model PC, dates, prix, Fournisseur, État.</li>
-            <li>Import réservé aux équipements de type <strong>Informatique</strong>.</li>
+            <li>Feuille <strong>Parc</strong> : mêmes colonnes que l’export (ID, Type, N° série, Marque, Modèle, Catégorie, Sous-catégorie, Nom de l’équipement, Nom et prénom, N° codification, État, Statut, Prix, dates, Garantie, références, Fournisseur, Agence, Localisation, Lieu stockage, MAC, IP, Département, Poste staff, Contrat maintenance, Adresse mail).</li>
             <li>Les lignes sans numéro de série sont <strong>ignorées</strong> (rapport Excel généré avec le motif).</li>
-            <li>Si le numéro de série existe, l'équipement et l'affectation parc sont <strong>mis à jour</strong> ; sinon ils sont <strong>créés</strong> en statut parc.</li>
-            <li>Une cellule vide <strong>remplace</strong> la valeur déjà enregistrée (nom, prénom, agence, etc.).</li>
+            <li>Pour chaque n° de série du fichier, les données déjà en base (<strong>parc</strong> et <strong>détails</strong>) sont <strong>effacées puis réinsérées</strong>. L’équipement est écrasé avec les colonnes du fichier.</li>
+            <li>Une cellule vide <strong>vide aussi</strong> la valeur en base (nom, prénom, agence, etc.).</li>
         </ul>
         <p class="text-gray-600">Cette fonction est distincte de « Importation d'Équipements » (stock / multi-onglets).</p>
     </div>

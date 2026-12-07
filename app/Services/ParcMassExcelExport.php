@@ -61,36 +61,20 @@ class ParcMassExcelExport
 
         $row = 2;
         foreach ($equipments as $equipment) {
-            $parc = $equipment->parc;
-            $dateMiseService = $equipment->date_mise_service
-                ?? $parc?->date_affectation
-                ?? $equipment->date_livraison;
-            $dateAchat = $equipment->date_livraison;
-            $dateAmortissement = $equipment->date_amortissement
-                ?? ($dateMiseService ? $dateMiseService->copy()->addYears(5) : null);
-
-            $sheet->setCellValue("A{$row}", $parc?->utilisateur_nom ?? '');
-            $sheet->setCellValue("B{$row}", $parc?->utilisateur_prenom ?? '');
-            $sheet->setCellValue("C{$row}", $this->resolveAgence($equipment, $parc));
-            $sheet->setCellValue("D{$row}", $parc?->departement ?? $equipment->departement ?? '');
-            $sheet->setCellValue("E{$row}", $parc?->poste_affecte ?? $parc?->position ?? $equipment->poste_staff ?? '');
-            $sheet->setCellValue("F{$row}", $parc ? 'OUI' : 'NON');
-            $sheet->setCellValue("G{$row}", $equipment->nom ?? '');
-            $sheet->setCellValue("H{$row}", $equipment->numero_serie ?? '');
-            $sheet->setCellValue("I{$row}", $equipment->marque ?? '');
-            $sheet->setCellValue("J{$row}", $equipment->modele ?? '');
-
-            $this->setDateCell($sheet, "K{$row}", $dateMiseService);
-            $this->setDateCell($sheet, "L{$row}", $dateAchat, yearOnlyFallback: true);
-
-            if ($equipment->prix !== null && (float) $equipment->prix > 0) {
-                $sheet->setCellValue("M{$row}", (float) $equipment->prix);
+            $mapped = $this->mapRow($equipment);
+            foreach ($columns as $col => $def) {
+                $cell = $col.$row;
+                $value = $mapped[$def['key']] ?? null;
+                if (($def['kind'] ?? 'text') === 'date') {
+                    $this->setDateCell($sheet, $cell, $value);
+                    $sheet->getStyle($cell)->getNumberFormat()->setFormatCode('dd/mm/yyyy');
+                    continue;
+                }
+                if (($def['kind'] ?? 'text') === 'number' && ($value === null || $value === '')) {
+                    continue;
+                }
+                $sheet->setCellValue($cell, $value);
             }
-
-            $this->setDateCell($sheet, "O{$row}", $dateAmortissement);
-
-            $sheet->setCellValue("Q{$row}", $equipment->fournisseur?->nom ?? '');
-            $sheet->setCellValue("R{$row}", $this->formatEtatLabel($equipment->etat));
 
             $bg = ($row % 2 === 0) ? 'FFF2F2F2' : 'FFFFFFFF';
             $sheet->getStyle("A{$row}:{$lastCol}{$row}")->applyFromArray([
@@ -106,17 +90,13 @@ class ParcMassExcelExport
                     ],
                 ],
             ]);
-
-            $sheet->getStyle("M{$row}")->getNumberFormat()->setFormatCode('#,##0');
-            foreach (["K{$row}", "L{$row}", "O{$row}"] as $dateCell) {
-                $sheet->getStyle($dateCell)->getNumberFormat()->setFormatCode('dd/mm/yyyy');
-            }
+            $sheet->getStyle($this->columnLetterForKey('prix').$row)->getNumberFormat()->setFormatCode('#,##0');
             $sheet->getRowDimension($row)->setRowHeight(16);
             $row++;
         }
 
         if ($row > 2) {
-            $sheet->getStyle('A2:' . $lastCol . ($row - 1))->applyFromArray([
+            $sheet->getStyle('A2:'.$lastCol.($row - 1))->applyFromArray([
                 'font' => ['size' => 10, 'name' => 'Calibri'],
             ]);
         }
@@ -127,7 +107,7 @@ class ParcMassExcelExport
     public function buildQuery(Request $request): Builder
     {
         $query = Equipment::where('statut', 'parc')
-            ->with(['fournisseur', 'parc', 'agence']);
+            ->with(['fournisseur', 'parc', 'agence', 'detail', 'categorie']);
 
         if ($request->filled('search')) {
             $search = $request->input('search');
@@ -141,7 +121,8 @@ class ParcMassExcelExport
                         $parcQuery->where('utilisateur_nom', 'LIKE', "%{$search}%")
                             ->orWhere('utilisateur_prenom', 'LIKE', "%{$search}%")
                             ->orWhere('localisation', 'LIKE', "%{$search}%")
-                            ->orWhere('departement', 'LIKE', "%{$search}%");
+                            ->orWhere('departement', 'LIKE', "%{$search}%")
+                            ->orWhere('email', 'LIKE', "%{$search}%");
                     })
                     ->orWhereHas('agence', function ($agenceQuery) use ($search) {
                         $agenceQuery->where('nom', 'LIKE', "%{$search}%");
@@ -172,30 +153,73 @@ class ParcMassExcelExport
         return $query;
     }
 
-    private function resolveAgence(Equipment $equipment, $parc): string
+    /**
+     * @return array<string, mixed>
+     */
+    private function mapRow(Equipment $equipment): array
     {
-        if ($equipment->agence?->nom) {
-            return $equipment->agence->nom;
+        $parc = $equipment->parc;
+        $detail = $equipment->detail;
+        $nom = trim((string) ($parc?->utilisateur_nom ?? ''));
+        $prenom = trim((string) ($parc?->utilisateur_prenom ?? ''));
+        $complet = trim($nom.' '.$prenom);
+
+        return [
+            'id' => $equipment->id,
+            'type' => $equipment->type ?? '',
+            'numero_serie' => $equipment->numero_serie ?? '',
+            'marque' => $equipment->marque ?? '',
+            'modele' => $equipment->modele ?? '',
+            'categorie' => $detail?->categorie ?? $equipment->categorie?->nom ?? '',
+            'sous_categorie' => $detail?->sous_categorie ?? $equipment->sous_categorie ?? '',
+            'nom' => $equipment->nom ?? '',
+            'utilisateur_complet' => $complet,
+            'numero_codification' => $equipment->numero_codification ?? '',
+            'etat' => $this->formatEtatLabel($equipment->etat),
+            'statut' => $equipment->statut ?? '',
+            'prix' => ($equipment->prix !== null && (float) $equipment->prix > 0) ? (float) $equipment->prix : null,
+            'date_livraison' => $equipment->date_livraison,
+            'garantie' => $equipment->garantie ?? '',
+            'reference_facture' => $equipment->reference_facture ?? '',
+            'reference_installation' => $equipment->reference_installation ?? '',
+            'fournisseur' => $equipment->fournisseur?->nom ?? '',
+            'agence' => $equipment->agence?->nom ?? '',
+            'localisation' => $parc?->localisation ?: ($equipment->localisation ?? ''),
+            'lieu_stockage' => $equipment->lieu_stockage ?? '',
+            'adresse_mac' => $equipment->adresse_mac ?? '',
+            'adresse_ip' => $equipment->adresse_ip ?? '',
+            'departement' => $parc?->departement ?? $equipment->departement ?? '',
+            'poste' => $parc?->poste_affecte ?? $parc?->position ?? $equipment->poste_staff ?? '',
+            'date_mise_service' => $equipment->date_mise_service ?? $parc?->date_affectation,
+            'date_amortissement' => $equipment->date_amortissement,
+            'contrat_maintenance' => $detail?->contrat_maintenance ? 'Oui' : ($detail ? 'Non' : ''),
+            'email' => $parc?->email ?? '',
+        ];
+    }
+
+    private function columnLetterForKey(string $key): string
+    {
+        foreach (ParcMassExcelSchema::columns() as $col => $def) {
+            if ($def['key'] === $key) {
+                return $col;
+            }
         }
 
-        if (!empty($parc?->localisation)) {
-            return $parc->localisation;
-        }
-
-        return $equipment->localisation ?? '';
+        return 'A';
     }
 
     private function formatEtatLabel(?string $etat): string
     {
         return match (strtolower(trim((string) $etat))) {
-            'moyen' => 'MOYEN',
-            'mauvais' => 'MAUVAIS',
-            'bon', 'neuf' => 'BON',
-            default => $etat ? strtoupper($etat) : '',
+            'moyen' => 'Moyen',
+            'mauvais' => 'Mauvais',
+            'bon' => 'Bon',
+            'neuf' => 'Neuf',
+            default => $etat ? (string) $etat : '',
         };
     }
 
-    private function setDateCell($sheet, string $cell, $date, bool $yearOnlyFallback = false): void
+    private function setDateCell($sheet, string $cell, $date): void
     {
         if (empty($date)) {
             return;
@@ -204,12 +228,6 @@ class ParcMassExcelExport
         $carbon = $date instanceof Carbon
             ? $date
             : Carbon::parse($date);
-
-        if ($yearOnlyFallback && $carbon->month === 1 && $carbon->day === 1) {
-            $sheet->setCellValue($cell, (string) $carbon->year);
-
-            return;
-        }
 
         $sheet->setCellValue($cell, ExcelDate::PHPToExcel($carbon));
     }

@@ -43,7 +43,8 @@ class Equipment extends Model
         'poste_staff',
         'notes',
         'date_mise_service',
-        'date_amortissement'
+        'date_amortissement',
+        'lieu_stockage',
     ];
     
     protected $attributes = [
