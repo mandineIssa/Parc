@@ -1206,7 +1206,8 @@
                     <!-- Signature réceptionnaire - SEULEMENT POUR SUPER ADMIN -->
                     @if(auth()->check() && strtolower(auth()->user()->role) === 'super_admin')
                     <div class="border-2 border-green-300 rounded-lg p-6 bg-green-50">
-                        <h4 class="font-bold text-green-800 mb-3 text-center">Signature du réceptionnaire</h4>
+                        <h4 class="font-bold text-green-800 mb-3 text-center">Signature du réceptionnaire <span class="font-normal text-sm text-green-700">(optionnel)</span></h4>
+                        <p class="text-xs text-center text-gray-600 mb-3">Non obligatoire : le réceptionnaire n’a pas accès à l’application.</p>
                         <div class="mb-3">
                             <label class="block text-sm font-semibold mb-1">Date :</label>
                             <input type="date" name="date_receptionnaire" value="{{ date('Y-m-d') }}"
@@ -2233,12 +2234,6 @@ function submitAllForms() {
 
         if (!formData.installation.signature_utilisateur && formData.mouvement.signature_receptionnaire) {
             formData.installation.signature_utilisateur = formData.mouvement.signature_receptionnaire;
-        }
-
-        if (!formData.mouvement.signature_receptionnaire) {
-            alert('Étape Fiche de mouvement : sauvegardez la signature du réceptionnaire.');
-            showStep(3);
-            return;
         }
     }
 

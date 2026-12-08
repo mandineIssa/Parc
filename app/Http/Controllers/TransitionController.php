@@ -832,8 +832,8 @@ public function show(TransitionApproval $approval)
                 ]);
 
                 if ($isSuperAdmin) {
-                    $rules['signature_receptionnaire'] = 'required|string';
-                    $rules['date_receptionnaire'] = 'required|date';
+                    $rules['signature_receptionnaire'] = 'nullable|string';
+                    $rules['date_receptionnaire'] = 'nullable|date';
                 }
             } elseif ($formType === 'installation') {
                 $rules = array_merge($rules, [

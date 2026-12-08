@@ -301,7 +301,7 @@
                 </div>
 
                 <div class="border-2 border-green-300 rounded-lg p-6 bg-green-50">
-                    <h4 class="font-bold text-green-800 mb-3 text-center">Signature du réceptionnaire</h4>
+                    <h4 class="font-bold text-green-800 mb-3 text-center">Signature du réceptionnaire <span class="font-normal text-sm text-green-700">(optionnel)</span></h4>
                     <div class="mb-3">
                         <label class="block text-sm font-semibold mb-1">Date : *</label>
                         <input type="date" name="date_receptionnaire" 
@@ -310,7 +310,7 @@
                     </div>
                     @if(empty($signatures['receptionnaire']))
                     <div class="h-32 border-2 border-dashed border-green-300 rounded bg-white flex items-center justify-center">
-                        <span class="text-sm text-gray-500">Signature Utilisateur (à compléter)</span>
+                        <span class="text-sm text-gray-500">Non signée (le réceptionnaire n’a pas accès à l’application)</span>
                     </div>
                     @else
                     <p class="text-sm text-green-600 font-semibold">✓ Signature déjà fournie</p>
