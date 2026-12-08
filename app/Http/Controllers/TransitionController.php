@@ -851,7 +851,7 @@ public function show(TransitionApproval $approval)
                     $rules['verificateur_nom'] = 'required|string|max:255';
                     $rules['verificateur_prenom'] = 'required|string|max:255';
                     $rules['verificateur_fonction'] = 'required|string|max:255';
-                    $rules['signature_utilisateur'] = 'required|string';
+                    $rules['signature_utilisateur'] = 'nullable|string';
                     $rules['signature_verificateur'] = 'required|string';
                 }
             }
@@ -908,7 +908,7 @@ public function show(TransitionApproval $approval)
                     $data['verificateur_nom'] = $validated['verificateur_nom'];
                     $data['verificateur_prenom'] = $validated['verificateur_prenom'];
                     $data['verificateur_fonction'] = $validated['verificateur_fonction'];
-                    $data['signature_utilisateur'] = $validated['signature_utilisateur'];
+                    $data['signature_utilisateur'] = $validated['signature_utilisateur'] ?? null;
                     $data['signature_verificateur'] = $validated['signature_verificateur'];
                 }
             }

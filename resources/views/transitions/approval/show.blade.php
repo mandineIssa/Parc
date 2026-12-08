@@ -647,7 +647,7 @@
 
     <!-- ===== Signature Utilisateur (lecture seule) ===== -->
     <div class="bg-white p-4 rounded-lg border-2 border-gray-300">
-        <h4 class="font-bold mb-3 text-gray-800">👤 Signature de l'utilisateur *</h4>
+        <h4 class="font-bold mb-3 text-gray-800">👤 Signature de l'utilisateur <span class="font-normal text-sm text-gray-500">(optionnel)</span></h4>
 
         <div class="grid grid-cols-2 gap-4 mb-3">
             <input type="text"
@@ -679,7 +679,7 @@
         </div>
         @else
         <div class="border-2 border-gray-300 rounded bg-white h-32 mb-2 flex items-center justify-center">
-            <span class="text-sm text-gray-500">Signature Utilisateur (à compléter)</span>
+            <span class="text-sm text-gray-500">Non signée (l’utilisateur n’a pas accès à l’application)</span>
         </div>
         @endif
         

@@ -732,23 +732,26 @@
                     <!-- Signatures vérification (Super Admin) -->
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
                         <div class="bg-white p-4 rounded-lg border-2 border-green-300">
-                            <h4 class="font-bold mb-3 text-green-800">✍️ Signature de l'utilisateur *</h4>
-                            <p class="text-xs text-gray-600 mb-3">Utilisateur affecté (peut aussi être signé à l'étape « Fiche de mouvement »).</p>
+                            <h4 class="font-bold mb-3 text-green-800">✍️ Signature de l'utilisateur <span class="font-normal text-sm text-gray-500">(optionnel)</span></h4>
+                            <p class="text-xs text-gray-600 mb-3">Non obligatoire : l’utilisateur n’a pas accès à l’application. Identifiez-le par le matricule et le nom complet.</p>
                             <div class="mb-3">
-                                <label class="block text-sm font-semibold mb-1">Matricule :</label>
+                                <label class="block text-sm font-semibold mb-1">Matricule — nom complet :</label>
                                 <select id="utilisateur_signature_matricule" name="utilisateur_signature_matricule"
                                     class="w-full px-3 py-2 border-2 border-gray-300 rounded bg-white"
                                     onchange="fillUtilisateurFromMatricule(this)">
                                     <option value="">— Choisir un matricule —</option>
                                     @foreach($users ?? [] as $profil)
                                         @if(filled($profil->matricule))
+                                            @php
+                                                $nomCompletProfil = trim(($profil->prenom ?? '').' '.($profil->name ?? ''));
+                                            @endphp
                                             <option value="{{ $profil->matricule }}"
                                                 data-nom="{{ $profil->name }}"
                                                 data-prenom="{{ $profil->prenom }}"
                                                 data-departement="{{ $profil->departement }}"
                                                 data-poste="{{ $profil->fonction }}"
                                                 data-email="{{ $profil->email }}">
-                                                {{ $profil->matricule }}
+                                                {{ $profil->matricule }}@if($nomCompletProfil !== '') — {{ $nomCompletProfil }}@endif
                                             </option>
                                         @endif
                                     @endforeach
@@ -892,6 +895,9 @@
                         <option value="">— Choisir un matricule —</option>
                         @foreach($users ?? [] as $profil)
                             @if(filled($profil->matricule))
+                                @php
+                                    $nomCompletDest = trim(($profil->prenom ?? '').' '.($profil->name ?? ''));
+                                @endphp
                                 <option value="{{ $profil->matricule }}"
                                     data-nom="{{ $profil->name }}"
                                     data-prenom="{{ $profil->prenom }}"
@@ -899,7 +905,7 @@
                                     data-poste="{{ $profil->fonction }}"
                                     data-email="{{ $profil->email }}"
                                     {{ old('utilisateur_matricule') === $profil->matricule ? 'selected' : '' }}>
-                                    {{ $profil->matricule }}
+                                    {{ $profil->matricule }}@if($nomCompletDest !== '') — {{ $nomCompletDest }}@endif
                                 </option>
                             @endif
                         @endforeach
@@ -2225,12 +2231,6 @@ function submitAllForms() {
             return;
         }
 
-        var sigUtilisateur = formData.installation.signature_utilisateur || formData.mouvement.signature_receptionnaire;
-        if (!sigUtilisateur) {
-            alert('Signature utilisateur manquante : sauvegardez-la à l\'étape Installation (section Vérification) ou à l\'étape Fiche de mouvement (réceptionnaire).');
-            showStep(formData.installation.signature_utilisateur ? 3 : 1);
-            return;
-        }
         if (!formData.installation.signature_utilisateur && formData.mouvement.signature_receptionnaire) {
             formData.installation.signature_utilisateur = formData.mouvement.signature_receptionnaire;
         }
