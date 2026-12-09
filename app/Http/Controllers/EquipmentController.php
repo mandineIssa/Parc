@@ -52,6 +52,7 @@ class EquipmentController extends Controller
             $validated = $request->validate([
                 'type' => 'required|in:Réseau,Informatique,Électronique,Logiciel',
                 'numero_serie' => 'required|unique:equipment,numero_serie',
+                'nom' => 'nullable|string|max:255',
                 'marque' => 'required_if:type,!=,Logiciel|string|max:255',
                 'modele' => 'required_if:type,!=,Logiciel|string|max:255',
                 'agency_id' => 'nullable|exists:agencies,id',
@@ -130,6 +131,7 @@ class EquipmentController extends Controller
             
             $validated = $request->validate([
                 'type' => 'sometimes|required|in:Réseau,Informatique,Électronique,Logiciel',
+                'nom' => 'nullable|string|max:255',
                 'marque' => 'required_if:type,!=,Logiciel|string|max:255',
                 'modele' => 'required_if:type,!=,Logiciel|string|max:255',
                 'agency_id' => 'nullable|exists:agencies,id',
@@ -152,7 +154,7 @@ class EquipmentController extends Controller
             
             $equipmentData = array_filter($validated, function($key) {
                 return in_array($key, [
-                    'type', 'marque', 'modele', 'agency_id',
+                    'type', 'nom', 'marque', 'modele', 'agency_id',
                     'localisation', 'fournisseur_id', 'date_livraison', 'prix',
                     'garantie', 'reference_facture', 'reference_installation',
                     'numero_codification', 'etat', 'adresse_mac',

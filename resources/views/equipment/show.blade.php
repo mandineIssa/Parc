@@ -6,7 +6,15 @@
     <div class="w-full px-4 sm:px-6 lg:px-8">
         <!-- En-tête avec actions -->
         <div class="mb-6">
-            <div class="flex flex-col md:flex-row justify-end items-start md:items-center gap-4">
+            <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                <div>
+                    <h1 class="text-2xl font-bold text-gray-900">
+                        {{ filled($equipment->nom) ? $equipment->nom : 'Équipement sans nom' }}
+                    </h1>
+                    @if($equipment->marque || $equipment->modele)
+                        <p class="text-gray-600 mt-1">{{ trim(($equipment->marque ?? '').' '.($equipment->modele ?? '')) }}</p>
+                    @endif
+                </div>
                 <div class="flex flex-wrap gap-2">
                     <a href="{{ route('dashboard.celer-informatique') }}" class="btn-cofina-outline">
                         ↩️ Retour
@@ -23,7 +31,7 @@
                     </a>
                 </div>
             </div>
-            
+
             <!-- Badge statut -->
             <div class="mt-4">
                 @php
@@ -69,6 +77,10 @@
                     <h3 class="text-lg font-bold text-cofina-red mb-4 pb-2 border-b">📋 Informations Générales</h3>
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div class="space-y-3">
+                            <div class="flex items-center">
+                                <span class="w-32 text-gray-600">Nom:</span>
+                                @include('equipment.partials.editable-na', ['value' => $equipment->nom, 'equipment' => $equipment, 'field' => 'field-nom'])
+                            </div>
                             <div class="flex items-center">
                                 <span class="w-32 text-gray-600">Codification:</span>
                                 @include('equipment.partials.editable-na', ['value' => $equipment->numero_codification, 'equipment' => $equipment, 'field' => 'field-codification'])

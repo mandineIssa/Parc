@@ -66,6 +66,13 @@
                             <input type="text" name="numero_serie" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-red-500" required>
                         </div>
 
+                        <!-- Nom de l'équipement -->
+                        <div>
+                            <label class="block text-sm font-bold text-gray-700 mb-2">Nom de l'équipement</label>
+                            <input type="text" name="nom" value="{{ old('nom') }}" placeholder="Ex: PC-DIRECTION-01"
+                                   class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-red-500">
+                        </div>
+
                         <!-- Marque -->
                         <div id="field-marque" class="">
                             <label class="block text-sm font-bold text-gray-700 mb-2">Marque *</label>
