@@ -38,6 +38,11 @@
         </div>
     @endif
 
+    <div class="bg-red-50 border border-red-200 rounded-xl p-4 mb-6 text-sm text-red-900">
+        <p class="font-semibold">Attention : import destructif</p>
+        <p class="mt-1">Lancer l’import <strong>supprime d’abord tout le parc</strong> (équipements et affectations), puis recrée les lignes du fichier Excel.</p>
+    </div>
+
     <div class="bg-white rounded-xl shadow-md overflow-hidden mb-6">
         <div class="bg-[#C8102E] px-6 py-4">
             <h2 class="text-lg font-semibold text-white">Importer le fichier Excel Parc</h2>
@@ -71,8 +76,9 @@
         <ul class="list-disc pl-5 space-y-1">
             <li>Feuille <strong>Parc</strong> : mêmes colonnes que l’export (ID, Type, N° série, Marque, Modèle, Catégorie, Sous-catégorie, Nom de l’équipement, Nom et prénom, N° codification, État, Statut, Prix, dates, Garantie, références, Fournisseur, Agence, Localisation, Lieu stockage, MAC, IP, Département, Poste staff, Contrat maintenance, Adresse mail).</li>
             <li>Les lignes sans numéro de série sont <strong>ignorées</strong> (rapport Excel généré avec le motif).</li>
-            <li>Pour chaque n° de série du fichier, les données déjà en base (<strong>parc</strong> et <strong>détails</strong>) sont <strong>effacées puis réinsérées</strong>. L’équipement est écrasé avec les colonnes du fichier.</li>
-            <li>Une cellule vide <strong>vide aussi</strong> la valeur en base (nom, prénom, agence, etc.).</li>
+            <li class="text-red-800 font-medium">Avant l’insertion, le parc est <strong>vidé entièrement</strong> : toutes les affectations et tous les équipements en statut parc sont <strong>supprimés</strong>, puis le fichier est importé à neuf.</li>
+            <li>Les équipements en stock, maintenance, hors service ou perdu ne sont pas supprimés.</li>
+            <li>Une cellule vide laisse le champ vide en base (nom, prénom, agence, etc.).</li>
         </ul>
         <p class="text-gray-600">Cette fonction est distincte de « Importation d'Équipements » (stock / multi-onglets).</p>
     </div>

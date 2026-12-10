@@ -11,6 +11,7 @@ use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
@@ -72,7 +73,7 @@ class ParcMassExcelImport
 
         if ($pending !== []) {
             DB::transaction(function () use ($pending, &$created, &$updated, &$ignored, &$failed) {
-                $this->wipeExistingRows(array_column($pending, 'serial'));
+                $this->wipeEntireParc();
 
                 foreach ($pending as $item) {
                     try {
@@ -241,25 +242,44 @@ class ParcMassExcelImport
     }
 
     /**
-     * Écrase les affectations parc et les détails déjà présents pour les n° de série du fichier.
-     *
-     * @param  list<string>  $serials
+     * Vide tout le parc (affectations + équipements en statut parc) avant réinsertion.
+     * Les équipements en stock, maintenance, hors service ou perdu ne sont pas touchés.
      */
-    private function wipeExistingRows(array $serials): void
+    private function wipeEntireParc(): void
     {
-        $serials = array_values(array_unique(array_filter($serials)));
-        if ($serials === []) {
-            return;
-        }
-
         $equipmentIds = Equipment::withoutGlobalScopes()
-            ->whereIn('numero_serie', $serials)
+            ->where('statut', 'parc')
             ->pluck('id');
 
-        Parc::query()->whereIn('numero_serie', $serials)->delete();
+        Schema::disableForeignKeyConstraints();
 
-        if ($equipmentIds->isNotEmpty()) {
-            EquipmentDetail::query()->whereIn('equipment_id', $equipmentIds)->delete();
+        try {
+            DB::table('parc')->delete();
+
+            if ($equipmentIds->isNotEmpty()) {
+                $idList = $equipmentIds->all();
+
+                foreach ([
+                    'equipment_details',
+                    'reaffectations',
+                    'transition_approvals',
+                    'fiche_installations',
+                    'fiche_mouvements',
+                    'approvals',
+                    'equipment_informatique',
+                    'equipment_reseau',
+                    'equipment_electronique',
+                    'software_equipment',
+                ] as $table) {
+                    if (Schema::hasTable($table) && Schema::hasColumn($table, 'equipment_id')) {
+                        DB::table($table)->whereIn('equipment_id', $idList)->delete();
+                    }
+                }
+
+                DB::table('equipment')->whereIn('id', $idList)->delete();
+            }
+        } finally {
+            Schema::enableForeignKeyConstraints();
         }
     }
 
